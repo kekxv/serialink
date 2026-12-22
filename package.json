@@ -1,0 +1,26 @@
+{
+  "name": "a43575d1360f4c69babb3ed137c62892",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "wrangler dev",
+    "deploy": "vite build && wrangler deploy"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@playwright/test": "^1.66.1",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "lucide": "^1.95.0",
+    "prettier": "^3.10.3",
+    "vite": "^8.4.5",
+    "wrangler": "^4.176.2"
+  }
+}

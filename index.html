@@ -1,0 +1,31 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/plug.svg"><title>Serialink · 串口工作台</title><link rel="stylesheet" href="/style.css"></head><body>
+<header><b class="brand"><span><i data-lucide="audio-lines"></i></span>Serialink</b><em></em><strong>串口工作台</strong><div class="grow"></div><button id="help" title="使用帮助"><i data-lucide="circle-help"></i></button><button id="theme" title="切换主题"><i data-lucide="moon"></i></button><em></em><button class="primary" id="share"><i data-lucide="share-2"></i>分享会话</button></header>
+<main>
+<aside>
+<section class="settings">
+<h3><i data-lucide="sliders-horizontal"></i>串口配置<span class="grow"></span><button id="reset" title="恢复默认"><i data-lucide="rotate-ccw"></i></button></h3>
+<label>串口设备</label><div class="row"><select id="port"></select><button id="refresh" class="border" title="刷新已授权设备"><i data-lucide="refresh-cw"></i></button></div>
+<div id="fields"></div>
+<button id="connect" class="primary wide"><i data-lucide="plug"></i>连接串口</button>
+</section>
+<section class="quick"><h3><i data-lucide="zap"></i>快捷指令<span class="grow"></span><button id="add" title="添加指令"><i data-lucide="plus"></i></button></h3><div id="commands"></div></section>
+</aside>
+<article>
+<section id="monitor">
+<nav><button class="active" id="assistant"><i data-lucide="panel-top"></i>串口助手</button><button id="shell"><i data-lucide="square-terminal"></i>Shell</button><button id="protocol"><i data-lucide="scan-search"></i>协议识别</button><button id="analyzer"><i data-lucide="chart-no-axes-combined"></i>数据分析</button><div class="grow"></div>
+<button title="搜索日志" id="search"><i data-lucide="search"></i></button><button title="保存日志" id="save"><i data-lucide="download"></i></button><button title="清空" id="clear"><i data-lucide="trash-2"></i></button><em></em><button title="切换全屏" id="expand"><i data-lucide="maximize"></i></button></nav>
+<input hidden id="filter" placeholder="输入关键字过滤日志">
+<div id="stage">
+<div id="log"></div><div id="terminal" hidden></div>
+<section id="protocolView" hidden><div class="view-heading"><div><b>协议识别</b><small>识别串口接收流中的常见文本与帧格式</small></div><button id="clearFrames">清空识别结果</button></div><div class="table-wrap"><table><thead><tr><th>时间</th><th>协议 / 格式</th><th>结果</th><th>原始数据</th></tr></thead><tbody id="frames"></tbody></table></div></section>
+<section id="analyzerView" hidden><div class="view-heading"><div><b>串口数据分析仪</b><small id="sampleCount">等待接收数据</small></div><div class="analysis-controls"><label>数值类型<select id="sampleType"><option value="u8">无符号 8 位</option><option value="i8">有符号 8 位</option><option value="u16">无符号 16 位</option><option value="i16">有符号 16 位</option><option value="u32">无符号 32 位</option><option value="i32">有符号 32 位</option><option value="f32">IEEE 754 float32</option></select></label><label><input id="littleEndian" type="checkbox" checked>小端</label><button id="clearSamples">清除曲线</button></div></div><canvas id="chart" aria-label="串口数据实时数值曲线"></canvas><div class="chart-legend"><i></i>解析值 <span id="chartRange"></span></div></section>
+<div id="empty"><img src="/plug.svg" alt=""><h2>尚未连接串口</h2><p>选择串口设备并点击「连接串口」开始调试</p><button id="demo"><i data-lucide="circle-play"></i>体验模拟串口</button></div>
+</div>
+<div class="tools"><label><input type="checkbox" id="scroll" checked>自动滚动</label><label><input type="checkbox" id="time" checked>时间戳</label><label><input type="checkbox" id="hex">HEX 显示</label><div class="grow"></div><button id="pause"><i data-lucide="pause"></i>暂停显示</button></div>
+</section>
+<section id="composer"><textarea placeholder="输入要发送的数据，按 Ctrl + Enter 发送" id="message"></textarea><div class="tools"><label><input type="checkbox" id="raw">HEX 发送</label><select id="ending"><option value="0">无换行</option><option value="1">LF</option><option value="2">CR</option><option value="3" selected>CRLF</option></select><em></em><label><input type="checkbox" id="cycle">定时发送</label><div class="interval"><input type="number" min="100" value="1000" id="period"> ms</div><div class="grow"></div><button class="primary" id="send"><i data-lucide="send"></i>发送</button></div></section>
+</article>
+</main>
+<footer><span id="status">未连接</span><em></em><span id="rx">↓ RX  0 B</span><span id="tx">↑ TX  0 B</span><button id="zero" title="计数清零"><i data-lucide="rotate-ccw"></i></button><div class="grow"></div><span id="transport">本地模式</span><em></em><i data-lucide="clock-3"></i><span id="elapsed">00:00:00</span></footer>
+<dialog id="dialog"><form method="dialog"><button title="关闭">×</button></form><div id="content"></div></dialog><div id="toast" hidden></div>
+<script type="module" src="/main.js"></script></body></html>

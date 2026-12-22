@@ -8,7 +8,7 @@ export async function link({fragment,relay,onURL,onReady,onData,onEnd,permission
  if(!host&&!/^[a-f0-9-]{36}\.[\w-]{43}\.(rtc|ws)\.[rw]c?p?$/.test(fragment))throw Error('分享链接格式错误')
  const key=await crypto.subtle.importKey('raw',unpack(token),'AES-GCM',false,['encrypt','decrypt'])
  const ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/link/'+room)
- let session='',peer,channel,ready=false,stopped=false,out=0,inc=0,sending=Promise.resolve(),receiving=Promise.resolve(),pending=0
+ let session='',peer,channel,ready=false,stopped=false,activeTransport='',out=0,inc=0,sending=Promise.resolve(),receiving=Promise.resolve(),pending=0
  const timeout=setTimeout(()=>stop('共享已到期'),3600000)
  let handshake,startTimeout=setTimeout(()=>stop('连接服务器超时，请检查网络后重试'),15000)
  function stop(reason='共享已结束'){
@@ -29,12 +29,14 @@ export async function link({fragment,relay,onURL,onReady,onData,onEnd,permission
  pending--
  }).catch(()=>stop('发送失败，已停止共享'))
  }
- function open(){if(stopped)return;ready=true;clearTimeout(handshake);onReady(mode)}
- function bind(ch){channel=ch;ch.onopen=open;ch.onmessage=receive;ch.onclose=()=>stop()}
+ function open(transport='rtc'){if(stopped||ready)return;ready=true;activeTransport=transport;clearTimeout(handshake);clearTimeout(fallbackTimer);onReady(transport)}
+ let fallbackTimer
+ function activateRelay(){if(mode!=='ws'||ready)return;activeTransport='ws';peer?.close();peer=null;channel=null;open('ws')}
+ function bind(ch){channel=ch;ch.onopen=()=>open('rtc');ch.onmessage=receive;ch.onclose=()=>{if(activeTransport==='rtc')stop('WebRTC 连接已断开')}}
  async function negotiate(desc){
  if(!peer){
  peer=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]})
- peer.onconnectionstatechange=()=>{if(peer.connectionState==='failed')stop('WebRTC 连接失败')}
+ peer.onconnectionstatechange=()=>{if(peer.connectionState==='failed'&&mode==='rtc')stop('WebRTC 连接失败')}
  if(host)bind(peer.createDataChannel('serial'))
  else peer.ondatachannel=e=>bind(e.channel)
  }
@@ -58,20 +60,23 @@ export async function link({fragment,relay,onURL,onReady,onData,onEnd,permission
  if(!session){
  handshake=setTimeout(()=>stop('连接超时，请检查链接或网络'),20000)
  if(host&&m==='"join"'){session=pack(random(24));ws.send('N'+session);return}
- if(!host&&/^N[\w-]{32}$/.test(m)){session=m.slice(1);send('hello','S');return}
+ if(!host&&/^N[\w-]{32}$/.test(m)){session=m.slice(1);if(mode==='ws')fallbackTimer=setTimeout(()=>send('fallback','S'),12000);send('hello','S');return}
  throw Error()
  }
  const type=m[0]
  const value=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unpack(m.slice(1,17)),additionalData:aad(!host,++inc,type)},key,unpack(m.slice(17)))))
  if(stopped)return
  if(type==='D'&&ready&&target===(channel||ws))return onData(value)
- if(type!=='S'||ready)throw Error()
- if(mode==='ws'){
- if(host)send('ok','S')
- open()
- }else await negotiate(value==='hello'?null:value)
+ if(type!=='S')throw Error()
+ if(mode==='ws'&&value==='fallback'){
+ if(host)send('fallback-ack','S')
+ activateRelay();return
  }
- function receive(e){receiving=receiving.then(()=>handle(e)).catch(err=>{console.error('share protocol error',err);stop('链接校验或连接失败')})}
+ if(mode==='ws'&&value==='fallback-ack'){activateRelay();return}
+ if(ready)return
+ await negotiate(value==='hello'?null:value)
+ }
+ function receive(e){receiving=receiving.then(()=>handle(e)).catch(err=>{console.error('share protocol error',err);if(mode==='ws'&&session&&!ready){send('fallback','S');activateRelay();return}stop('链接校验或连接失败')})}
  ws.onmessage=receive;ws.onclose=ws.onerror=stop
  return {send,stop}
 }

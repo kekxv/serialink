@@ -15,7 +15,7 @@ Web Serial 需要 Chrome / Edge 和 HTTPS 或 localhost。无设备时点“体�
 
     npm run deploy
 
-需先登录 Wrangler 并在 Cloudflare 配置 Workers / Durable Objects。免费版仅使用 SQLite-backed Durable Object。默认 wrangler.jsonc 中 RELAY=false，分享链接使用 WebRTC DataChannel 点对点传输，Cloudflare 仅承载一次性信令。开启 WebSocket 中继需将 RELAY 设为 "true" 后部署。中继链路中的应用数据仍由 Web Crypto AES-256-GCM 加密。
+需先登录 Wrangler 并在 Cloudflare 配置 Workers / Durable Objects。免费版仅使用 SQLite-backed Durable Object。当前 wrangler.jsonc 启用 RELAY=true。勾选中继回退的分享会话会先尝试 WebRTC DataChannel 点对点传输，连接失败后才回退至 Cloudflare WebSocket。未勾选时只使用 WebRTC。中继链路中的应用数据仍由 Web Crypto AES-256-GCM 加密。
 
 GitHub Actions 在 PR 和推送到 main 时构建。推送 main 还会部署 Worker。仓库设置中需要添加 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID` 两个 Actions secrets。
 
@@ -27,4 +27,4 @@ GitHub Actions 在 PR 和推送到 main 时构建。推送 main 还会部署 Wor
 
 ## Cloudflare 免费额度控制
 
-Worker 对 Durable Object 设置保守的总额度，限制最多 20,000 次新建/加入连接及 300,000 条消息帧/UTC 日，数据帧最大 60 KB，房间最长 1 小时。同一全局房间状态通过 SQLite 持久化额度计数，Worker 重启不能清零。Cloudflare 免费计划 Durable Objects 还有 100,000 次请求/天、13,000 GB-s/天等账户总限额。双向数据各作为入站消息计费，Cloudflare 对 DO WebSocket 消息按 20:1 折算请求。阈值是本项目上限，其他 Worker 和账户用量仍共用配额，无法由应用保证账户总用量不超额。若预计多人长期使用，请关闭 relay，或选用带硬性成本上限的平台/自托管 TURN 服务。Cloudflare 定价会变化，上线前应复查官方 Durable Objects pricing 页面 https://developers.cloudflare.com/durable-objects/platform/pricing/。
+Worker 对 Durable Object 设置保守的总额度，限制最多 2,000 次新建/加入连接及 300,000 条消息帧/UTC 日，单帧最大 60,000 字符（约 60 KB），房间最长 1 小时。同一全局房间状态通过 SQLite 持久化额度计数，Worker 重启不能清零。Cloudflare 免费计划 Durable Objects 还有 100,000 次请求/天、13,000 GB-s/天等账户总限额。双向数据各作为入站消息计费，Cloudflare 对 DO WebSocket 消息按 20:1 折算请求。阈值是本项目上限，其他 Worker 和账户用量仍共用配额，无法由应用保证账户总用量不超额。若预计多人长期使用，请关闭 relay，或选用带硬性成本上限的平台/自托管 TURN 服务。Cloudflare 定价会变化，上线前应复查官方 Durable Objects pricing 页面 https://developers.cloudflare.com/durable-objects/platform/pricing/。

@@ -10,10 +10,10 @@ export async function link({fragment,relay,onURL,onReady,onData,onEnd,permission
  const ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/link/'+room)
  let session='',peer,channel,ready=false,stopped=false,out=0,inc=0,sending=Promise.resolve(),receiving=Promise.resolve(),pending=0
  const timeout=setTimeout(()=>stop('共享已到期'),3600000)
- let handshake
+ let handshake,startTimeout=setTimeout(()=>stop('连接服务器超时，请检查网络后重试'),15000)
  function stop(reason='共享已结束'){
  if(stopped)return
- stopped=true;clearTimeout(timeout);clearTimeout(handshake);ws.close();peer?.close();onEnd(typeof reason==='string'?reason:'共享连接失败或已结束')
+ stopped=true;clearTimeout(timeout);clearTimeout(handshake);clearTimeout(startTimeout);ws.close();peer?.close();onEnd(typeof reason==='string'?reason:'共享连接失败或已结束')
  }
  const aad=(dir,num,type)=>enc.encode([room,mode,permission,session,dir,num,type].join('|'))
  function send(data,type='D'){
@@ -49,6 +49,7 @@ export async function link({fragment,relay,onURL,onReady,onData,onEnd,permission
  }
  async function handle({data:m,target}){
  if(stopped)return
+ clearTimeout(startTimeout)
  if(m.startsWith('{')){
  const r=JSON.parse(m).room
  if(host){room=r;onURL(location.origin+location.pathname+'#'+room+'.'+token+'.'+mode+'.'+permission)}

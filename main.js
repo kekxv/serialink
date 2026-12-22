@@ -23,6 +23,8 @@ function toast(s){const t=$('#toast');($('#dialog').open?$('#dialog'):document.b
 function modal(html){$('#content').innerHTML=html;$('#dialog').showModal()}
 const term=new Terminal({cursorBlink:true,theme:{background:'#101725'},fontSize:14}),fit=new FitAddon()
 term.loadAddon(fit);term.open($('#terminal'))
+function syncTerminalTheme(){const dark=document.body.classList.contains('dark');term.options.theme=dark?{background:'#101725',foreground:'#eef3ff',cursor:'#9bb8ff',selectionBackground:'#34466a'}:{background:'#fff',foreground:'#1c273e',cursor:'#3469ee',selectionBackground:'#c8d8ff'}}
+syncTerminalTheme()
 new ResizeObserver(()=>{if(shell&&$('#terminal').clientWidth)fit.fit();drawChart()}).observe($('#stage'))
 function chooseView(v){
  view=v;shell=v==='shell';$('#log').hidden=v!=='assistant';$('#terminal').hidden=!shell;$('#protocolView').hidden=v!=='protocol';$('#analyzerView').hidden=v!=='analyzer';$('#composer').hidden=shell;$('#monitor .tools').hidden=v!=='assistant'
@@ -105,7 +107,7 @@ $('#search').onclick=()=>{const f=$('#filter');f.hidden=!f.hidden;f.value='';dra
 $('#save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('#log').innerText]));a.download='serial.log';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 $('#zero').onclick=()=>{rx=tx=0;counts()}
 $('#expand').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('#monitor').requestFullscreen()
-$('#theme').onclick=()=>{const dark=document.body.classList.toggle('dark');$('#theme').innerHTML='<i data-lucide="'+(dark?'sun':'moon')+'"></i>';paint()}
+$('#theme').onclick=()=>{const dark=document.body.classList.toggle('dark');$('#theme').innerHTML='<i data-lucide="'+(dark?'sun':'moon')+'"></i>';syncTerminalTheme();paint()}
 function options(){
  const p=$('#port');p.replaceChildren()
  if(!guest)p.add(new Option('选择串口设备…',''))
@@ -208,7 +210,7 @@ function send(){
  return write(new Uint8Array([...b,...[[],[10],[13],[13,10]][$('#ending').value]]))
 }
 $('#send').onclick=send
-$('#message').onkeydown=e=>{if(e.ctrlKey&&e.key==='Enter')send()}
+$('#message').onkeydown=e=>{const mac=/Mac|iPhone|iPad/.test(navigator.platform);if((mac?e.metaKey:e.ctrlKey)&&e.key==='Enter'&&!e.isComposing){e.preventDefault();send()}}
 $('#cycle').onchange=e=>{if(!e.target.checked||!online){stopCycle();return}cycle=setInterval(send,Math.max(100,+$('#period').value))}
 const commands=JSON.parse(localStorage.commands||'["AT","AT+GMR","AT+RST","ATI"]')
 function render(){
@@ -250,20 +252,22 @@ function onShareData(data){
 function shareEnded(reason){share=null;ready=false;$('#transport').textContent='本地模式';toast(reason);ui()}
 async function createShare(){
  if(share)share.stop()
+ const createButton=$('#create');createButton.disabled=true;createButton.textContent='正在创建分享链接…';$('#sharelink').value='正在连接服务器…'
  const allow={write:$('#allowTx').checked,config:$('#allowChange').checked,port:$('#allowPort').checked}
  const relay=$('#allowRelay').checked
  if(relay&&!relayAvailable)throw Error('WebSocket 中继未启用，请配置 RELAY=true 并重新部署')
  rights=allow
  share=await link({relay,permission:(allow.write?'w':'r')+(allow.config?'c':'')+(allow.port?'p':''),
- onURL:u=>{url=u;$('#sharelink').value=u},onReady:m=>{ready=true;$('#transport').textContent=m==='rtc'?'WebRTC P2P':'WebSocket relay';ui();sync();toast('共享连接已建立')},
- onData:onShareData,onEnd:shareEnded})
- $('#sharelink').value='等待创建链接…';ui()
+ onURL:u=>{url=u;$('#sharelink').value=u;createButton.disabled=false;createButton.textContent='重新生成分享链接'},onReady:m=>{ready=true;$('#transport').textContent=m==='rtc'?'WebRTC P2P':'WebSocket relay';ui();sync();toast('共享连接已建立')},
+ onData:onShareData,onEnd:reason=>{shareEnded(reason);if(createButton.isConnected){createButton.disabled=false;createButton.textContent='创建分享链接'}}})
+ ui()
 }
-let relayAvailable=false;fetch('/capabilities').then(r=>r.json()).then(x=>relayAvailable=!!x.relay).catch(()=>{})
+let relayAvailable=false;fetch('/capabilities').then(r=>r.json()).then(x=>{relayAvailable=!!x.relay;updateRelayOption()}).catch(()=>{})
+function updateRelayOption(){const box=$('#allowRelay'),hint=$('#relayHint');if(!box||!hint)return;box.disabled=!relayAvailable;box.title=relayAvailable?'':'服务器当前未启用 WebSocket 中继';hint.textContent=relayAvailable?'WebSocket 中继会消耗 Cloudflare Worker / Durable Objects 用量，默认使用 WebRTC。':'WebSocket 中继当前未启用。服务器 RELAY=false，需修改部署配置并重新部署后才能选择。'}
 function sharingDialog(){
- modal('<h2>分享会话</h2><p>链接密钥保存在 URL hash 中。只读权限默认关闭串口写入。</p><label><input id="allowTx" type="checkbox">允许接收者向当前串口发送</label><label><input id="allowChange" type="checkbox">允许接收者修改当前串口参数</label><label><input id="allowPort" type="checkbox">允许接收者切换已授权的其他串口</label><label><input id="allowRelay" type="checkbox">使用 Cloudflare WebSocket 转发（增加平台用量）</label><div class="row"><input id="sharelink" readonly placeholder="点击生成分享链接"><button id="copy" class="border"><i data-lucide="copy"></i></button></div><button id="create" class="primary wide">创建分享链接</button><button id="stopshare" class="wide">结束共享</button>')
+ modal('<h2>分享会话</h2><p>链接密钥保存在 URL hash 中。只读权限默认关闭串口写入。</p><label><input id="allowTx" type="checkbox">允许接收者向当前串口发送</label><label><input id="allowChange" type="checkbox">允许接收者修改当前串口参数</label><label><input id="allowPort" type="checkbox">允许接收者切换已授权的其他串口</label><label><input id="allowRelay" type="checkbox">使用 Cloudflare WebSocket 转发（增加平台用量）</label><small id="relayHint"></small><div class="row"><input id="sharelink" readonly placeholder="点击生成分享链接"><button id="copy" class="border"><i data-lucide="copy"></i></button></div><button id="create" class="primary wide">创建分享链接</button><button id="stopshare" class="wide">结束共享</button>')
  paint()
- $('#allowRelay').disabled=!relayAvailable;$('#allowRelay').title=relayAvailable?'':'请在 wrangler.jsonc 中启用 RELAY 后重新部署';$('#create').onclick=()=>createShare().catch(e=>toast(e.message))
+ updateRelayOption();$('#create').onclick=()=>createShare().catch(e=>{const b=$('#create');if(b){b.disabled=false;b.textContent='创建分享链接'}toast(e.message)})
  $('#copy').onclick=async()=>{if(!url)return toast('请先创建链接');try{await navigator.clipboard.writeText(url);toast('已复制')}catch{$('#sharelink').select();document.execCommand('copy')}}
  $('#stopshare').onclick=()=>{share?.stop();share=null;url='';toast('共享已结束')}
 }
@@ -275,9 +279,9 @@ function join(){
  rights={write:perm.includes('w'),config:perm.includes('c'),port:perm.includes('p')}
  modal('<h2>加入共享会话</h2><p>访问权限由分享者设定。</p><p>'+ (rights.write?'允许发送串口数据':'只读访问')+' · '+(rights.config?'允许修改参数':'串口参数锁定')+' · '+(rights.port?'可选其他串口':'仅使用指定串口')+'</p><button id="join" class="primary wide">安全连接</button>')
  $('#join').onclick=async()=>{
- $('#dialog').close();
+ const button=$('#join');button.disabled=true;button.textContent='正在建立安全连接…'
  $$('[data-k]').forEach(()=>{})
- share=await link({fragment,relay:mode==='ws',permission:perm,onReady:m=>{$('#transport').textContent=m==='rtc'?'WebRTC P2P':'WebSocket relay';$('#empty h2').textContent='等待串口共享';$('#empty p').textContent='连接成功后显示共享数据';share.send({request:true});toast('共享连接已建立')},onData:onShareData,onEnd:shareEnded,onURL:()=>{}})
+ try{share=await link({fragment,relay:mode==='ws',permission:perm,onReady:m=>{$('#dialog').close();$('#transport').textContent=m==='rtc'?'WebRTC P2P':'WebSocket relay';$('#empty h2').textContent='等待串口共享';$('#empty p').textContent='连接成功后显示共享数据';share.send({request:true});toast('共享连接已建立')},onData:onShareData,onEnd:reason=>{shareEnded(reason);if($('#dialog').open){button.disabled=false;button.textContent='重试连接'}},onURL:()=>{}})}catch(e){button.disabled=false;button.textContent='重试连接';toast(e.message);return}
  $('#port').disabled=!rights.port;$('#port').onchange=()=>ui();$$('#fields select').forEach(x=>x.onchange=()=>ui());options();ui()
  }
  }catch(e){modal('<h2>无法加入</h2><p>'+e.message+'</p>')}

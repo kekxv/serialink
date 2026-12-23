@@ -1,51 +1,99 @@
 # Serialink
 
-浏览器串口工作台，包含 Web Serial、串口助手、Shell、协议识别、实时数值图表、加密分享和可选 Cloudflare Durable Objects 转发。
+[中文](#中文) · [English](#english) · [Releases](https://github.com/kekxv/serialink/releases/latest)
 
-## 本地运行
+## 中文
 
-    npm install
-    npm run dev
+Serialink 是一款浏览器串口工作台，支持串口助手、Shell、协议识别、实时图表和加密分享。请使用桌面版 Chrome 或 Edge，通过 localhost 或 HTTPS 访问。没有硬件也可以点击“体验模拟串口”。
 
-Web Serial 需要 Chrome / Edge 和 HTTPS 或 localhost。无设备时点“体验模拟串口”。
+### Docker Compose 快速启动
 
-串口助手记录原始收发日志。协议识别页目前识别可见文本中的 JSON、NMEA 0183 校验和、CSV/ASCII，以及 CRC 正确的常见 Modbus RTU 读写帧。它不是通用协议猜测器，二进制私有协议需要按设备协议补充解码器。数据分析页把 RX 字节按用户选择的整数或 float32 类型和字节序解释，绘制最近 240 个样本的曲线。量纲、比例系数、帧头或字段偏移应按设备协议设定，目前没有自动理解设备语义。
+从 [最新版本](https://github.com/kekxv/serialink/releases/latest) 下载 `serialink-docker-v<版本号>.zip`，解压一次，在 `docker-compose.yaml` 所在目录运行以下命令。
 
-## Docker Compose 自托管
+```sh
+docker compose up -d
+```
 
-在 GitHub Actions 的构建页面下载 `serialink-docker` 产物，解压一次，在包含 `docker-compose.yaml` 的目录运行以下命令。
+打开 http://localhost:8080 。也可以用 `sh start.sh` 启动。升级前运行 `docker compose down`，解压新版本，保留原有 `.env` 后重新启动。
 
-    sh start.sh
+需要 Docker 和 Compose v2。官方 `node:22-alpine` 镜像只读挂载解压目录。网页位于 `webroot/`，`server.mjs` 已包含 WebSocket 服务端库 `ws`。无需构建镜像、安装 npm 依赖或映射串口设备。串口由浏览器打开。
 
-等效命令为 `docker compose up -d`。浏览器打开 http://localhost:8080 。停止服务用 `docker compose down`。更新时先停止服务，解压新版本后重新运行启动脚本。
+### 远程访问
 
-需要 Docker 和 Compose v2。Compose 直接使用官方 `node:22-alpine` 镜像，只读挂载解压目录。首次启动可能需要拉取镜像。打包时会将 WebSocket 服务端库 `ws` 合并到 `server.mjs`，部署时无需 Dockerfile、node_modules、npm 或 Cloudflare 凭据。串口由访问网页的浏览器打开，无需映射容器设备。
+默认只监听本机。远程使用时，请配置 HTTPS 反向代理，将全站请求转发到本机 8080 端口，保留 Origin 请求头，并为 `/link/` 启用 WebSocket Upgrade。启动前在部署目录创建 `.env`，将示例域名替换为实际公开地址。
 
-默认只监听本机。远程使用请在反向代理上配置 HTTPS，将全站请求转发到本机 8080 端口，支持 `/link/` 的 WebSocket Upgrade，并保留 Origin 请求头。在部署目录创建 `.env`，将下方示例域名改成实际公开地址，再启动。
+```dotenv
+PUBLIC_ORIGIN=https://serial.example.com
+BIND_ADDRESS=127.0.0.1
+PORT=8080
+RELAY=true
+```
 
-    PUBLIC_ORIGIN=https://serial.example.com
-    BIND_ADDRESS=127.0.0.1
-    PORT=8080
-    RELAY=true
+跨主机访问可修改 `BIND_ADDRESS`，并通过防火墙限制来源。分享默认使用 WebRTC。启用中继后，分享者可勾选允许直连失败时回退到 WebSocket。`RELAY=false` 只保留 WebRTC 信令。
 
-需要跨主机访问后端时可调整 BIND_ADDRESS，并通过防火墙限制来源。`RELAY=false` 只保留 WebRTC 信令。启用时分享者可选择允许 WebRTC 失败后回退到 WebSocket。单实例每天 UTC 零点重置 2,000 次连接尝试和 300,000 条消息的限额，单条上限 60,000 字节，房间最长 1 小时。自托管的房间和计数保存在进程内，重启会清空。
+### 数据与权限
 
-从源码生成同样的目录可运行 `npm ci` 和 `npm run package:docker`，输出位于 `serialink-docker/`。GitHub Actions 直接上传目录，由平台自动压缩一次。
+- 串口助手记录原始收发日志，支持 JSON、NMEA 0183 校验、CSV/ASCII 和常见的 Modbus RTU 读写帧 CRC 校验。私有协议需要自定义解码器。
+- 数据分析按选定的整数或 float32 类型和字节序绘制最近 240 个接收样本。请根据设备协议确定字段位置、单位和比例。
+- 分享密钥、模式和权限保存在 URL 的 `#` 片段中，浏览器不会将该片段发送给服务器。应用数据使用 AES-256-GCM 加密，认证信息包含会话、方向、序号和权限。完整链接即访问凭据，请仅发给可信的人。
+- 默认只读。创建者可分别授权发送数据、修改参数、切换已授权的串口。创建者的浏览器执行权限检查，接收者无法为创建者授权新设备。
 
-## Cloudflare 部署
+### Cloudflare 与用量限制
 
-    npm run deploy
+安装项目依赖后，登录 Wrangler 并运行 `npm run deploy`。Worker 使用 SQLite Durable Object，静态资源来自 `webroot/`。`wrangler.jsonc` 默认启用中继。自动部署需要 GitHub Actions secrets `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`，缺少任一项时跳过 Cloudflare 部署，版本发布仍可运行。
 
-需先登录 Wrangler 并在 Cloudflare 配置 Workers / Durable Objects。免费版仅使用 SQLite-backed Durable Object。当前 wrangler.jsonc 启用 RELAY=true。勾选中继回退的分享会话会先尝试 WebRTC DataChannel 点对点传输，连接失败后才回退至 Cloudflare WebSocket。未勾选时只使用 WebRTC。中继链路中的应用数据仍由 Web Crypto AES-256-GCM 加密。
+两种部署每天按 UTC 限制 2,000 次连接尝试和 300,000 条消息，房间最长 1 小时。Docker 单实例每条消息上限 60,000 字节，重启会清空房间和计数。Cloudflare 每帧最多 60,000 字符，计数持久化，批量预留可能使可用次数略低。账户额度由其他服务共享，应用限额无法保证整个账户不超额。请参考 [Cloudflare 计费说明](https://developers.cloudflare.com/durable-objects/platform/pricing/)。
 
-GitHub Actions 在 PR 和推送到 main 时构建。推送 main 还会部署 Worker。仓库设置中需要添加 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID` 两个 Actions secrets。
+### 开发与发布
 
-## 安全和权限
+使用 Node.js 22 运行 `npm ci` 和 `npm run dev`。`npm run build` 生成 `webroot/`，`npm run package:docker` 生成 `serialink-docker/`。
 
-分享密钥、模式和权限放在 URL #fragment 中，浏览器不会在 HTTP 请求中传送 fragment。帧使用随机 nonce、递增序号、会话 ID、方向、模式和权限作为 AES-GCM 附加认证数据，因此篡改、重放和跨会话复制都会校验失败。密钥只在授权双方浏览器中。
+GitHub Actions 在 PR 和推送到 `main` 时构建并测试中继开关两种配置。推送到 `main` 且测试通过后，工作流读取 `package.json` 的 `version`。例如 `0.1.0` 对应 `v0.1.0`。若远端标签不存在，工作流为本次提交创建标签和 GitHub Release，直接附上 Actions 生成的单层 ZIP。已有标签时跳过发布。可用 `npm version patch --no-git-tag-version` 更新补丁版本，再提交两个包配置文件并推送。
 
-创建者控制本地串口。只读是默认权限。写入授权由创建者在收到远端命令时强制检查。修改设置授权仅同步配置值，不会跨浏览器直接选择或打开创建者的串口。请只把链接发给可信对象。知道完整 URL hash 的人拥有链接 bearer 权限。
+## English
 
-## Cloudflare 免费额度控制
+Serialink is a browser-based serial console with a shell, protocol inspection, live charts and encrypted sharing. Open it in desktop Chrome or Edge over HTTPS or localhost. To try it without hardware, select “体验模拟串口” (simulated port).
 
-Worker 对 Durable Object 设置保守的总额度，限制最多 2,000 次新建/加入连接及 300,000 条消息帧/UTC 日，单帧最大 60,000 字符（约 60 KB），房间最长 1 小时。同一全局房间状态通过 SQLite 持久化额度计数，Worker 重启不能清零。Cloudflare 免费计划 Durable Objects 还有 100,000 次请求/天、13,000 GB-s/天等账户总限额。双向数据各作为入站消息计费，Cloudflare 对 DO WebSocket 消息按 20:1 折算请求。阈值是本项目上限，其他 Worker 和账户用量仍共用配额，无法由应用保证账户总用量不超额。若预计多人长期使用，请关闭 relay，或选用带硬性成本上限的平台/自托管 TURN 服务。Cloudflare 定价会变化，上线前应复查官方 Durable Objects pricing 页面 https://developers.cloudflare.com/durable-objects/platform/pricing/。
+### Start with Docker Compose
+
+Download `serialink-docker-v<version>.zip` from the [latest release](https://github.com/kekxv/serialink/releases/latest). Extract it once and run the following command from the directory containing `docker-compose.yaml`.
+
+```sh
+docker compose up -d
+```
+
+Open http://localhost:8080 or use `sh start.sh` to start the service. To upgrade, run `docker compose down`, extract the new version, keep your existing `.env` and start the service again.
+
+Docker and Compose v2 are required. The official `node:22-alpine` image mounts the extracted directory read-only. The site lives in `webroot/`, and `server.mjs` includes the `ws` WebSocket library. No image build, npm install or device mapping is needed. The browser opens the serial port.
+
+### Remote access
+
+The service binds to loopback by default. For remote access, configure an HTTPS reverse proxy to forward all requests to local port 8080, preserve the Origin header and support WebSocket upgrades on `/link/`. Before startup, create a `.env` file in the deployment directory and replace the example origin with your public origin.
+
+```dotenv
+PUBLIC_ORIGIN=https://serial.example.com
+BIND_ADDRESS=127.0.0.1
+PORT=8080
+RELAY=true
+```
+
+For access from another host, adjust `BIND_ADDRESS` and restrict incoming traffic with a firewall. Sharing uses WebRTC first. When relay support is enabled, hosts can allow WebSocket fallback if the direct connection fails. Set `RELAY=false` to keep only WebRTC signaling.
+
+### Data and permissions
+
+- The console logs raw traffic and recognizes JSON, NMEA 0183 checksums, CSV/ASCII and common Modbus RTU read/write frames with valid CRCs. Proprietary protocols require custom decoders.
+- Charts show the latest 240 received samples using the selected integer or float32 format and byte order. Check the device protocol for field offsets, units and scaling.
+- The URL fragment after `#` holds the key, mode and permissions. Browsers omit the fragment from HTTP requests. AES-256-GCM protects application data and authenticates session information, direction, sequence and permissions. Anyone with the full link can use it. Share it only with trusted recipients.
+- Guests start with read-only access. Hosts can separately allow sending data, changing settings and switching between authorized ports. The host browser enforces permissions. Guests cannot authorize new devices on the host.
+
+### Cloudflare and usage limits
+
+Install project dependencies, sign in to Wrangler and run `npm run deploy`. The Worker uses a SQLite-backed Durable Object and serves static files from `webroot/`. Relay support is enabled in `wrangler.jsonc`. Automated deployment requires the GitHub Actions secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. If either is missing, Actions skips Cloudflare deployment. Release publishing runs independently.
+
+Both deployments limit connection attempts to 2,000 and messages to 300,000 per UTC day. Rooms last up to one hour. Each Docker instance accepts up to 60,000 bytes per message and resets rooms and counters on restart. Cloudflare accepts up to 60,000 characters per frame and persists counters. Batch reservations may reduce available capacity. Other services share account quotas, so these limits cannot guarantee account-wide free usage. See [Cloudflare pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+
+### Development and releases
+
+With Node.js 22, run `npm ci` and `npm run dev`. Run `npm run build` to generate `webroot/` or `npm run package:docker` to generate `serialink-docker/`.
+
+GitHub Actions builds and tests both relay settings on pull requests and pushes to `main`. After a successful build on a push to `main`, the workflow reads `version` from `package.json`. For example, `0.1.0` maps to `v0.1.0`. If the remote tag is missing, Actions creates the tag at the tested commit and publishes a GitHub Release with the original Actions ZIP attached. Existing tags skip publication. For a patch release, run `npm version patch --no-git-tag-version`, commit both package files and push.

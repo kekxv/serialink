@@ -1,6 +1,6 @@
 {
 "name":"serialink","main":"worker.js","compatibility_date":"2026-06-01",
-"assets":{"directory":"./dist","binding":"ASSETS"},
+"assets":{"directory":"./webroot","binding":"ASSETS"},
 "vars":{"RELAY":"true"},
 "durable_objects":{"bindings":[{"name":"HUB","class_name":"Hub"}]},
 "migrations":[{"tag":"v1","new_sqlite_classes":["Hub"]}]

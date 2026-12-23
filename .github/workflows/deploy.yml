@@ -10,6 +10,8 @@ permissions:
 
 jobs:
   build:
+    outputs:
+      artifact_id: ${{ steps.package.outputs.artifact-id }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,10 +34,39 @@ jobs:
             node deploy/smoke.mjs
           done
       - uses: actions/upload-artifact@v4
+        id: package
         with:
           name: serialink-docker
           path: serialink-docker/
           if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the tested archive for a new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          git check-ref-format "refs/tags/$tag"
+          existing=$(git ls-remote --refs origin "refs/tags/$tag")
+          if [ -n "$existing" ]; then
+            echo "Tag $tag already exists. Skipping release."
+            exit 0
+          fi
+          archive="serialink-docker-$tag.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$archive"
+          unzip -tq "$archive"
+          unzip -Z1 "$archive" | grep -Fx webroot/index.html
+          gh release create "$tag" "$archive" --target "$GITHUB_SHA" \
+            --title "Serialink $tag" --generate-notes
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

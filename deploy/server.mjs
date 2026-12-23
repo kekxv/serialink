@@ -13,9 +13,9 @@ const types = {
   '.svg': 'image/svg+xml',
 }
 const assets = new Map()
-for (const file of readdirSync('dist', { recursive: true })) {
+for (const file of readdirSync('webroot', { recursive: true })) {
   const type = types[extname(file)]
-  if (type) assets.set('/' + file, { type, body: readFileSync('dist/' + file) })
+  if (type) assets.set('/' + file, { type, body: readFileSync('webroot/' + file) })
 }
 assets.set('/', assets.get('/index.html'))
 

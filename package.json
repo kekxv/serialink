@@ -1,14 +1,14 @@
 {
   "name": "a43575d1360f4c69babb3ed137c62892",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build --outDir webroot",
     "preview": "wrangler dev",
-    "deploy": "vite build && wrangler deploy",
+    "deploy": "npm run build && wrangler deploy",
     "package:docker": "npm run build && sh deploy/package.sh"
   },
   "keywords": [],

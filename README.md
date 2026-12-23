@@ -11,6 +11,27 @@ Web Serial 需要 Chrome / Edge 和 HTTPS 或 localhost。无设备时点“体�
 
 串口助手记录原始收发日志。协议识别页目前识别可见文本中的 JSON、NMEA 0183 校验和、CSV/ASCII，以及 CRC 正确的常见 Modbus RTU 读写帧。它不是通用协议猜测器，二进制私有协议需要按设备协议补充解码器。数据分析页把 RX 字节按用户选择的整数或 float32 类型和字节序解释，绘制最近 240 个样本的曲线。量纲、比例系数、帧头或字段偏移应按设备协议设定，目前没有自动理解设备语义。
 
+## Docker Compose 自托管
+
+在 GitHub Actions 的构建页面下载 `serialink-docker` 产物，解压一次，在包含 `docker-compose.yaml` 的目录运行以下命令。
+
+    sh start.sh
+
+等效命令为 `docker compose up -d --build`。浏览器打开 http://localhost:8080 。停止服务用 `docker compose down`。更新时解压新版本到同一目录并重新运行启动脚本。
+
+需要 Docker 和 Compose v2。镜像基于 `node:22-alpine`，首次构建可能需要拉取基础镜像。包内已包含编译好的网页、Node 服务和 ws 依赖，无需安装 npm 或配置 Cloudflare 凭据。串口由访问网页的浏览器打开，无需映射容器设备。
+
+默认只监听本机。远程使用请在反向代理上配置 HTTPS，将全站请求转发到本机 8080 端口，支持 `/link/` 的 WebSocket Upgrade，并保留 Origin 请求头。在部署目录创建 `.env`，将下方示例域名改成实际公开地址，再启动。
+
+    PUBLIC_ORIGIN=https://serial.example.com
+    BIND_ADDRESS=127.0.0.1
+    PORT=8080
+    RELAY=true
+
+需要跨主机访问后端时可调整 BIND_ADDRESS，并通过防火墙限制来源。`RELAY=false` 只保留 WebRTC 信令。启用时分享者可选择允许 WebRTC 失败后回退到 WebSocket。单实例每天 UTC 零点重置 2,000 次连接尝试和 300,000 条消息的限额，单条上限 60,000 字节，房间最长 1 小时。自托管的房间和计数保存在进程内，重启会清空。
+
+从源码生成同样的目录可运行 `npm ci` 和 `npm run package:docker`，输出位于 `serialink-docker/`。GitHub Actions 直接上传目录，由平台自动压缩一次。
+
 ## Cloudflare 部署
 
     npm run deploy

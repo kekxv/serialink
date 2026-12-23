@@ -1,0 +1,11 @@
+services:
+  serialink:
+    build: .
+    init: true
+    restart: unless-stopped
+    read_only: true
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8080}:8080"
+    environment:
+      RELAY: "${RELAY:-true}"
+      PUBLIC_ORIGIN: "${PUBLIC_ORIGIN:-}"

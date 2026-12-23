@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "wrangler dev",
-    "deploy": "vite build && wrangler deploy"
+    "deploy": "vite build && wrangler deploy",
+    "package:docker": "npm run build && sh deploy/package.sh"
   },
   "keywords": [],
   "author": "",
@@ -21,6 +22,7 @@
     "lucide": "^1.95.0",
     "prettier": "^3.10.3",
     "vite": "^8.4.5",
-    "wrangler": "^4.176.2"
+    "wrangler": "^4.176.2",
+    "ws": "8.23.1"
   }
 }

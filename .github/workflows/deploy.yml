@@ -18,7 +18,23 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - run: npm run package:docker
+      - name: Test Docker Compose package
+        run: |
+          export COMPOSE_FILE=serialink-docker/docker-compose.yaml
+          trap 'docker compose down' EXIT
+          docker compose build
+          for RELAY in true false; do
+            export RELAY
+            docker compose up -d
+            curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/capabilities
+            node deploy/smoke.mjs
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: serialink-docker
+          path: serialink-docker/
+          if-no-files-found: error
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

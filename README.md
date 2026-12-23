@@ -17,9 +17,9 @@ Web Serial 需要 Chrome / Edge 和 HTTPS 或 localhost。无设备时点“体�
 
     sh start.sh
 
-等效命令为 `docker compose up -d --build`。浏览器打开 http://localhost:8080 。停止服务用 `docker compose down`。更新时解压新版本到同一目录并重新运行启动脚本。
+等效命令为 `docker compose up -d`。浏览器打开 http://localhost:8080 。停止服务用 `docker compose down`。更新时先停止服务，解压新版本后重新运行启动脚本。
 
-需要 Docker 和 Compose v2。镜像基于 `node:22-alpine`，首次构建可能需要拉取基础镜像。包内已包含编译好的网页、Node 服务和 ws 依赖，无需安装 npm 或配置 Cloudflare 凭据。串口由访问网页的浏览器打开，无需映射容器设备。
+需要 Docker 和 Compose v2。Compose 直接使用官方 `node:22-alpine` 镜像，只读挂载解压目录。首次启动可能需要拉取镜像。打包时会将 WebSocket 服务端库 `ws` 合并到 `server.mjs`，部署时无需 Dockerfile、node_modules、npm 或 Cloudflare 凭据。串口由访问网页的浏览器打开，无需映射容器设备。
 
 默认只监听本机。远程使用请在反向代理上配置 HTTPS，将全站请求转发到本机 8080 端口，支持 `/link/` 的 WebSocket Upgrade，并保留 Origin 请求头。在部署目录创建 `.env`，将下方示例域名改成实际公开地址，再启动。
 

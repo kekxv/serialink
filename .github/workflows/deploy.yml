@@ -23,7 +23,8 @@ jobs:
         run: |
           export COMPOSE_FILE=serialink-docker/docker-compose.yaml
           trap 'docker compose down' EXIT
-          docker compose build
+          test ! -e serialink-docker/node_modules
+          test ! -e serialink-docker/Dockerfile
           for RELAY in true false; do
             export RELAY
             docker compose up -d

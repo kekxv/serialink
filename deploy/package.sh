@@ -1,8 +1,12 @@
 #!/bin/sh
 set -eu
 out=serialink-docker
-mkdir -p "$out/node_modules"
-rm -rf "$out/dist" "$out/node_modules/ws"
+rm -rf "$out"
+mkdir "$out"
 cp -R dist "$out/"
-cp -R node_modules/ws "$out/node_modules/"
-cp deploy/Dockerfile deploy/server.mjs deploy/start.sh deploy/docker-compose.yaml README.md "$out/"
+cp deploy/start.sh deploy/docker-compose.yaml README.md "$out/"
+esbuild deploy/server.mjs --bundle --platform=node --target=node22 --format=esm \
+  --banner:js='import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' \
+  --footer:js="/* ws license
+$(cat node_modules/ws/LICENSE)
+*/" --outfile="$out/server.mjs"

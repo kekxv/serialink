@@ -27,7 +27,7 @@ jobs:
           for RELAY in true false; do
             export RELAY
             docker compose up -d
-            curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/capabilities
+            curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:8080/capabilities
             node deploy/smoke.mjs
           done
       - uses: actions/upload-artifact@v4
